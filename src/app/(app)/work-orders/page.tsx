@@ -12,7 +12,7 @@ import { pageOf, PAGE_SIZE, sp } from "@/lib/list";
 import { ACTIVE_STATUSES } from "@/lib/work-orders";
 import { cn } from "@/lib/utils";
 import { Priority, SystemType, WorkOrderStatus } from "@/generated/prisma/enums";
-import { woFilter, WO_ORDER } from "./filter";
+import { woFilter, woSort, WO_SORTS } from "./filter";
 import { BoardView } from "./board";
 import { CalendarView } from "./calendar";
 import { titled } from "@/lib/metadata";
@@ -39,6 +39,7 @@ export default async function WorkOrdersPage({ searchParams }: PageProps<"/work-
   const mineByDefault = view === "calendar" && !ctx.can("workOrders.manage");
   const params = !sp(raw, "assignee") && mineByDefault ? { ...raw, assignee: "me" } : raw;
   const now = new Date();
+  const sort = woSort(raw);
 
   const [villas, members, categories] = await Promise.all([
     ctx.db.villa.findMany({ where: { archivedAt: null }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
@@ -59,7 +60,7 @@ export default async function WorkOrdersPage({ searchParams }: PageProps<"/work-
     const wos = await ctx.db.workOrder.findMany({
       where: { ...where, OR: [{ status: { in: ACTIVE_STATUSES } }, { status: "DONE", completedAt: { gte: recentDone } }], AND: where.OR ? [{ OR: where.OR }] : [] },
       include: WO_LIST_INCLUDE,
-      orderBy: WO_ORDER,
+      orderBy: WO_SORTS[sort],
       take: 300,
     });
     content = (
@@ -84,7 +85,7 @@ export default async function WorkOrdersPage({ searchParams }: PageProps<"/work-
     const where = woFilter(params, ctx.user.id, { billing });
     const { page, skip, take } = pageOf(params);
     const [wos, total] = await Promise.all([
-      ctx.db.workOrder.findMany({ where, include: WO_LIST_INCLUDE, orderBy: WO_ORDER, skip, take }),
+      ctx.db.workOrder.findMany({ where, include: WO_LIST_INCLUDE, orderBy: WO_SORTS[sort], skip, take }),
       ctx.db.workOrder.count({ where }),
     ]);
     content =
@@ -253,6 +254,15 @@ export default async function WorkOrdersPage({ searchParams }: PageProps<"/work-
             <option value="">{t("billing.any")}</option>
             <option value="no">{t("billing.notInvoiced")}</option>
             <option value="yes">{t("billing.invoiced")}</option>
+          </Select>
+        )}
+        {view !== "calendar" && (
+          <Select name="sort" defaultValue={sort} aria-label={t("wo.sortBy")} title={t("wo.sortBy")}>
+            {Object.keys(WO_SORTS).map((s) => (
+              <option key={s} value={s}>
+                {t(`wo.sort.${s as keyof typeof WO_SORTS}`)}
+              </option>
+            ))}
           </Select>
         )}
       </FilterBar>
