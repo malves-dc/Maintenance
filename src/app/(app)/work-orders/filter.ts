@@ -61,3 +61,26 @@ export const WO_ORDER: Prisma.WorkOrderOrderByWithRelationInput[] = [
   { year: "desc" },
   { number: "desc" },
 ];
+
+const BY_NUMBER: Prisma.WorkOrderOrderByWithRelationInput[] = [{ year: "desc" }, { number: "desc" }];
+
+/** The list's sort choices (param `sort`); the first is the default. Each ends on the number so pages stay stable. */
+export const WO_SORTS = {
+  due: WO_ORDER,
+  newest: BY_NUMBER,
+  oldest: [{ year: "asc" }, { number: "asc" }],
+  created: [{ createdAt: "desc" }, ...BY_NUMBER],
+  villa: [{ villa: { name: "asc" } }, ...WO_ORDER],
+  priority: [{ priority: "desc" }, { dueDate: { sort: "asc", nulls: "last" } }, ...BY_NUMBER],
+  status: [{ status: "asc" }, ...WO_ORDER],
+  updated: [{ updatedAt: "desc" }, ...BY_NUMBER],
+  completed: [{ completedAt: { sort: "desc", nulls: "last" } }, ...BY_NUMBER],
+  title: [{ title: "asc" }, ...BY_NUMBER],
+} satisfies Record<string, Prisma.WorkOrderOrderByWithRelationInput[]>;
+
+export type WoSort = keyof typeof WO_SORTS;
+
+export function woSort(params: Params): WoSort {
+  const s = sp(params, "sort");
+  return s && Object.hasOwn(WO_SORTS, s) ? (s as WoSort) : "due";
+}
