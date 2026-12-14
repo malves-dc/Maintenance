@@ -207,6 +207,9 @@ model User {
   erasedAt          DateTime?
   // Secret in the personal calendar feed URL (/api/calendar/<token>.ics); a new one cuts off the old link.
   calendarToken     String?  @unique
+  // How work orders reach the person's calendar: false = the subscribed feed above; true = e-mail invitations
+  // (lib/wo-invites.ts), sent with the assignment and on every change, and the feed is then left empty.
+  calendarInvites   Boolean  @default(false)
   // Last successful sign-in, shown in "Who is online" (lib/online-users).
   lastSignInAt      DateTime?
   // Two-factor sign-in (lib/two-factor.ts): the TOTP secret (encryptField), set when setup starts; on once

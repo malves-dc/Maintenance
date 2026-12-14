@@ -6,6 +6,7 @@ export type WoCtx = Pick<AppContext, "db" | "organization" | "user">;
 import { assertOwned, nextSeriesNumber } from "@/lib/db/tenant";
 import { docRef, type SeriesNumber } from "@/lib/series";
 import { notify, notifyExternal } from "@/lib/notify";
+import { assignmentInvites, inviteSnapshot, sendInviteEmails, syncInvites } from "@/lib/wo-invites";
 import { contractFor } from "@/lib/contracts";
 import { effectivePermissions } from "@/lib/rbac";
 import { parseRoleRates, workOrderRateFor } from "@/lib/roles";
@@ -191,9 +192,22 @@ export async function createWorkOrder(ctx: WoCtx, input: WorkOrderInput) {
   return wo;
 }
 
-/** WO_ASSIGNED to people newly put on a work order. */
+/**
+ * WO_ASSIGNED to people newly put on a work order. Those who chose calendar invitations get one in that e-mail,
+ * or on its own when no notification goes to them (they assigned themselves).
+ */
 export async function notifyAssigned(ctx: WoCtx, wo: { id: string; year: number; number: number; title: string }, userIds: string[]) {
-  await notify(ctx, userIds, { type: "WO_ASSIGNED", data: { number: docRef(wo), title: wo.title, actor: ctx.user.name }, link: `/work-orders/${wo.id}` });
+  if (userIds.length === 0) return;
+  const snap = await inviteSnapshot(ctx.db, wo.id);
+  const invites = await assignmentInvites(ctx, snap.wo, userIds);
+  const handled = await notify(ctx, userIds, {
+    type: "WO_ASSIGNED",
+    data: { number: docRef(wo), title: wo.title, actor: ctx.user.name },
+    link: `/work-orders/${wo.id}`,
+    calendar: new Map([...invites].map(([id, x]) => [id, x.part])),
+  });
+  const rest = [...invites.values()].filter((x) => !handled.has(x.invitee.id));
+  if (snap.wo && rest.length) await sendInviteEmails(ctx, snap.wo, rest.map((x) => ({ ...x, kind: "assigned" as const })));
 }
 
 /**
@@ -253,6 +267,8 @@ export async function changeStatus(ctx: WoCtx, workOrderId: string, to: WorkOrde
 
   const now = new Date();
   if (to === "DONE" || to === "CANCELLED") await stopRunningTimers(ctx, workOrderId, now);
+  // Cancelling or reopening a job takes it out of (or puts it back in) the calendars of those invited to it.
+  const invitesBefore = to === "CANCELLED" || wo.status === "CANCELLED" ? await inviteSnapshot(ctx.db, workOrderId) : null;
 
   const updated = await ctx.db.workOrder.update({
     where: { id: workOrderId },
@@ -267,6 +283,7 @@ export async function changeStatus(ctx: WoCtx, workOrderId: string, to: WorkOrde
     },
   });
   if (to === "DONE") copyReportToAccountants(ctx, workOrderId, (await syncReportRevision(ctx.db, workOrderId)).changed);
+  if (invitesBefore) await syncInvites(ctx, invitesBefore, await inviteSnapshot(ctx.db, workOrderId));
   await notifyStatus(ctx, updated, note);
   return updated;
 }

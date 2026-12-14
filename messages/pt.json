@@ -2362,6 +2362,7 @@
         "passwordResetRequested": "Pediu um link para repor a palavra-passe",
         "passwordReset": "Repôs a palavra-passe com um link",
         "calendarLink": "Criou um novo link de calendário",
+        "calendarInvites": "Mudou a forma como as ordens de trabalho chegam ao seu calendário",
         "twoFactorEnabled": "Ativou a autenticação de dois fatores",
         "twoFactorDisabled": "Desativou a autenticação de dois fatores",
         "twoFactorCodes": "Criou novos códigos de recuperação",
@@ -2580,9 +2581,24 @@
     "none": "Nenhuma",
     "fromCompany": "{value} (da empresa)"
   },
+  "calendarInvite": {
+    "assigned": "{ref} {title} está no seu calendário",
+    "updated": "{ref} {title} foi alterada",
+    "cancelled": "{ref} {title} saiu do seu calendário",
+    "when": "Quando: {when}",
+    "where": "Onde: {place}",
+    "footer": "Recebe estes e-mails porque escolheu convites de calendário no seu perfil: {url}"
+  },
   "calendarFeed": {
     "title": "Calendário",
-    "hint": "Veja as ordens de trabalho atribuídas a si no Google Calendar, no Outlook ou no calendário do telemóvel. Subscreva este link privado (as aplicações de calendário atualizam-no de poucas em poucas horas). Quem tiver o link vê os seus trabalhos, por isso não o partilhe.",
+    "hint": "Ponha as ordens de trabalho atribuídas a si no seu calendário: Outlook, Google Calendar ou o calendário do telemóvel.",
+    "mode": "Como as ordens de trabalho chegam ao seu calendário",
+    "feed": "Link de subscrição",
+    "feedHint": "Subscreva este link privado uma vez e veja todos os seus trabalhos, incluindo os anteriores. As aplicações de calendário atualizam-no de poucas em poucas horas, por isso um trabalho novo pode demorar a aparecer. Quem tiver o link vê os seus trabalhos, por isso não o partilhe.",
+    "invites": "Convites por e-mail",
+    "invitesHint": "Cada trabalho atribuído a si chega por e-mail como convite de calendário e entra logo no seu calendário. Quando a data muda ou o trabalho é cancelado, outro e-mail atualiza-o ou retira-o.",
+    "noEmail": "O e-mail não está configurado neste servidor, por isso não é possível enviar convites.",
+    "feedLeftEmpty": "O seu link de subscrição fica agora vazio, para os trabalhos não aparecerem duas vezes. Pode remover esse calendário da sua aplicação de calendário.",
     "create": "Criar link do calendário",
     "link": "Link do calendário",
     "copy": "Copiar",

@@ -2362,6 +2362,7 @@
         "passwordResetRequested": "Asked for a password reset link",
         "passwordReset": "Reset their password with a link",
         "calendarLink": "Created a new calendar link",
+        "calendarInvites": "Changed how work orders reach their calendar",
         "twoFactorEnabled": "Turned on two-factor sign-in",
         "twoFactorDisabled": "Turned off two-factor sign-in",
         "twoFactorCodes": "Made new recovery codes",
@@ -2580,9 +2581,24 @@
     "none": "None",
     "fromCompany": "{value} (company's)"
   },
+  "calendarInvite": {
+    "assigned": "{ref} {title} is in your calendar",
+    "updated": "{ref} {title} has changed",
+    "cancelled": "{ref} {title} is no longer in your calendar",
+    "when": "When: {when}",
+    "where": "Where: {place}",
+    "footer": "You get these e-mails because you chose calendar invitations in your profile: {url}"
+  },
   "calendarFeed": {
     "title": "Calendar",
-    "hint": "See the work orders assigned to you in Google Calendar, Outlook or your phone's calendar. Subscribe to this private link (calendar apps refresh it every few hours). Anyone with the link sees your jobs, so don't share it.",
+    "hint": "Put the work orders assigned to you in your calendar: Outlook, Google Calendar or your phone's calendar.",
+    "mode": "How work orders reach your calendar",
+    "feed": "Subscribed link",
+    "feedHint": "Subscribe to this private link once and see all your jobs, past ones too. Calendar apps refresh it every few hours, so a new job can take a while to show. Anyone with the link sees your jobs, so don't share it.",
+    "invites": "E-mail invitations",
+    "invitesHint": "Each job assigned to you comes by e-mail as a calendar invitation and goes into your own calendar at once. When its date changes or it is cancelled, another e-mail updates or removes it.",
+    "noEmail": "E-mail isn't set up on this server, so no invitations can be sent.",
+    "feedLeftEmpty": "Your subscribed link is now left empty, so jobs don't show twice. You can remove that calendar from your calendar app.",
     "create": "Create calendar link",
     "link": "Calendar link",
     "copy": "Copy",

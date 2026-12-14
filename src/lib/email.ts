@@ -11,7 +11,9 @@ import { emailSettingsReady, type EmailSettings } from "@/lib/email-settings";
 // development writes each email to .mail/ as an HTML file you can open; production logs a warning and drops it.
 
 export type Attachment = { filename: string; content: Buffer };
-export type Email = { to: string; subject: string; html: string; text: string; attachments?: Attachment[] };
+/** An e-mail invitation (lib/ics.ts buildInvite): sent as the text/calendar part calendar apps act on. */
+export type CalendarPart = { method: "REQUEST" | "CANCEL"; content: string };
+export type Email = { to: string; subject: string; html: string; text: string; attachments?: Attachment[]; calendar?: CalendarPart };
 
 type Delivery =
   | { kind: "smtp"; from: string; host: string; port: number; security: EmailSettings["smtp"]["security"]; user: string; password: string | null }
@@ -80,6 +82,7 @@ async function deliver(d: Delivery, email: Email) {
       html: email.html,
       text: email.text,
       attachments: email.attachments?.map((a) => ({ filename: a.filename, content: a.content })),
+      ...(email.calendar ? { icalEvent: { method: email.calendar.method, filename: "invite.ics", content: email.calendar.content } } : {}),
     });
     return;
   }
@@ -93,7 +96,14 @@ async function deliver(d: Delivery, email: Email) {
         subject: email.subject,
         html: email.html,
         text: email.text,
-        ...(email.attachments?.length ? { attachments: email.attachments.map((a) => ({ filename: a.filename, content: a.content.toString("base64") })) } : {}),
+        ...(email.attachments?.length || email.calendar
+          ? {
+              attachments: [
+                ...(email.attachments ?? []).map((a) => ({ filename: a.filename, content: a.content.toString("base64") })),
+                ...(email.calendar ? [{ filename: "invite.ics", content: Buffer.from(email.calendar.content).toString("base64"), content_type: `text/calendar; method=${email.calendar.method}` }] : []),
+              ],
+            }
+          : {}),
       }),
     });
     if (!res.ok) throw new Error(`Email provider error ${res.status}: ${(await res.text()).slice(0, 300)}`);
@@ -108,7 +118,15 @@ async function deliver(d: Delivery, email: Email) {
   const file = path.join(DEV_OUTBOX, `${new Date().toISOString().replace(/[:.]/g, "-")}-${slug}.html`);
   await writeFile(file, `<!-- To: ${esc(email.to)} | Subject: ${esc(email.subject)} -->\n${email.html}`);
   for (const a of email.attachments ?? []) await writeFile(file.replace(/\.html$/, `-${a.filename}`), a.content);
+  if (email.calendar) await writeFile(file.replace(/\.html$/, "-invite.ics"), email.calendar.content);
   console.log(`[email] dev outbox: ${email.to} · ${email.subject} → ${path.relative(process.cwd(), file)}`);
+}
+
+/** The sender's bare address ("Name <a@b>" → "a@b"): the organizer of e-mail invitations. Null when mail is off. */
+export async function senderAddress() {
+  const d = await delivery();
+  if (d.kind === "none") return null;
+  return (d.from.match(/<([^>]+)>/)?.[1] ?? d.from).trim();
 }
 
 export async function sendEmail(email: Email) {

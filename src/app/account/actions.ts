@@ -93,3 +93,15 @@ export async function calendarLinkAction() {
   await auditUser(user.id, "auth.calendarLink");
   revalidatePath("/settings/profile");
 }
+
+/**
+ * How work orders reach the person's calendar: the subscribed link (false) or e-mail invitations (true,
+ * lib/wo-invites.ts). Invitations start with the next assignment or change; the link is then left empty.
+ */
+export async function calendarInvitesAction(invites: boolean) {
+  const user = await requireUser();
+  const on = z.boolean().parse(invites);
+  await prisma.user.update({ where: { id: user.id }, data: { calendarInvites: on } });
+  await auditUser(user.id, "auth.calendarInvites", { invites: on });
+  revalidatePath("/settings/profile");
+}
