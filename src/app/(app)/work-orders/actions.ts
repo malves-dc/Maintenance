@@ -32,6 +32,7 @@ import { reportRecipients, sendServiceReport } from "@/lib/report-email";
 import { WORK_ORDER_BUILT_IN_ROLE } from "@/lib/roles";
 import { MAX_EXTRA, parseEmailList } from "@/lib/report-recipients";
 import { canChangePrep, PREP_MAX_MINUTES } from "@/lib/prep-time";
+import { inviteSnapshot, syncInvites } from "@/lib/wo-invites";
 
 const path = (id: string) => `/work-orders/${id}`;
 
@@ -89,6 +90,7 @@ export async function saveWorkOrderAction(id: string | null, _: FormResult, form
   try {
     if (id) {
       const before = await editableWorkOrder(ctx, id);
+      const invitesBefore = await inviteSnapshot(ctx.db, id);
       const refs = await resolveRefs(ctx, input);
       // Moving a job to a blocked villa would be a way round the block.
       if (refs.villaId !== before.villaId) await assertVillaNotBlocked(ctx, refs.villaId);
@@ -115,6 +117,7 @@ export async function saveWorkOrderAction(id: string | null, _: FormResult, form
       });
       const had = new Set(before.assignees.map((a) => a.userId));
       await notifyAssigned(ctx, wo, ids.filter((u) => !had.has(u)));
+      await syncInvites(ctx, invitesBefore, await inviteSnapshot(ctx.db, id));
     } else {
       woId = (await createWorkOrder(ctx, input)).id;
     }
@@ -128,8 +131,10 @@ export async function saveWorkOrderAction(id: string | null, _: FormResult, form
 
 export async function deleteWorkOrderAction(id: string) {
   const ctx = await requirePermission("workOrders.manage");
+  const invitesBefore = await inviteSnapshot(ctx.db, id);
   const atts = await ctx.db.attachment.findMany({ where: { workOrderId: id }, select: { url: true } });
   await ctx.db.workOrder.delete({ where: { id } });
+  await syncInvites(ctx, invitesBefore, null);
   await Promise.all(atts.map((a) => deleteObject(a.url)));
   revalidatePath("/work-orders");
   redirect("/work-orders");

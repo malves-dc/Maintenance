@@ -13,7 +13,8 @@ import { NOTIFICATION_TYPES, PORTAL_TYPES, prefsOf, type Channels } from "@/lib/
 import { changePasswordAction, updateProfileAction } from "./actions";
 import { NotificationPrefs, PushControl } from "./notification-settings";
 import { appOrigin } from "@/lib/qr";
-import { CalendarLink } from "./calendar-link";
+import { CalendarMode } from "./calendar-mode";
+import { emailConfigured } from "@/lib/email";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getTheme } from "@/lib/theme-server";
@@ -107,7 +108,11 @@ export async function ProfileSettings({ portal = false, org }: { portal?: boolea
           <Card className="p-5">
             <h2 className="mb-1 font-medium">{t("calendarFeed.title")}</h2>
             <p className="mb-3 text-sm text-muted">{t("calendarFeed.hint")}</p>
-            <CalendarLink url={user.calendarToken ? `${await appOrigin()}/api/calendar/${user.calendarToken}.ics` : null} />
+            <CalendarMode
+              invites={user.calendarInvites}
+              url={user.calendarToken ? `${await appOrigin()}/api/calendar/${user.calendarToken}.ics` : null}
+              emailReady={await emailConfigured()}
+            />
           </Card>
         )}
         <Card className="p-5">

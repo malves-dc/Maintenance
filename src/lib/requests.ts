@@ -8,6 +8,7 @@ import { requestOnCallUsers } from "@/lib/on-call-db";
 import { canReschedule, needsConfirmedSlot, slotText } from "@/lib/request-window";
 import { putObject } from "@/lib/storage";
 import { assertVillaNotBlocked, createWorkOrder, notifyClients, type WoCtx, type WorkOrderInput } from "@/lib/work-orders";
+import { inviteSnapshot, syncInvites } from "@/lib/wo-invites";
 import type { Priority, SystemType } from "@/generated/prisma/enums";
 
 export const MAX_REQUEST_PHOTOS = 4;
@@ -156,7 +157,9 @@ export async function approveRequest(ctx: WoCtx, requestId: string, overrides: P
     data: { status: "APPROVED", workOrderId: wo.id, scheduledFor },
   });
   if (claimed.count !== 1) {
+    const invitesBefore = await inviteSnapshot(ctx.db, wo.id);
     await ctx.db.workOrder.delete({ where: { id: wo.id } }); // someone else approved it first
+    await syncInvites(ctx, invitesBefore, null); // its assignees were just sent invitations
     throw new RequestError("notPending");
   }
   await ctx.db.attachment.updateMany({ where: { requestId }, data: { workOrderId: wo.id } });
@@ -174,7 +177,9 @@ export async function scheduleRequest(ctx: WoCtx, requestId: string, when: Date)
   if (!req || !req.workOrder || !canReschedule(req.status, req.workOrder.status)) throw new RequestError("notSchedulable");
   if (req.scheduledFor?.getTime() === when.getTime()) return;
   await ctx.db.request.update({ where: { id: req.id }, data: { scheduledFor: when } });
+  const invitesBefore = await inviteSnapshot(ctx.db, req.workOrder.id);
   await ctx.db.workOrder.update({ where: { id: req.workOrder.id }, data: { startDate: when } });
+  await syncInvites(ctx, invitesBefore, await inviteSnapshot(ctx.db, req.workOrder.id));
   await notifyRequester(ctx, req, req.scheduledFor ? "RESCHEDULED" : "SCHEDULED", null, when);
 }
 

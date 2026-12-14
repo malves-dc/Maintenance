@@ -1,13 +1,15 @@
 import { getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/db/client";
-import { buildCalendar, eventTimes, type IcsEvent } from "@/lib/ics";
+import { buildCalendar, type IcsEvent } from "@/lib/ics";
 import { appOrigin } from "@/lib/qr";
-import { docRef } from "@/lib/series";
+import { WO_EVENT_SELECT, woEvent } from "@/lib/wo-calendar";
 
 // Personal calendar feed: /api/calendar/<token>.ics, subscribed to in Google Calendar, Outlook or Apple Calendar.
 // The secret token in the URL is the only credential (calendar apps can't sign in); the user can replace it from
 // their profile, which cuts off the old link. Only work orders assigned to the user, in companies they still
-// belong to as staff, from 60 days ago to a year ahead.
+// belong to as staff, from 60 days ago to a year ahead. People who chose e-mail invitations instead
+// (User.calendarInvites) get an empty calendar, so a subscription left behind doesn't show every job twice.
+// The VPS firewall lets this path (only) through from outside Portugal: Outlook and Google fetch it from abroad.
 
 const PAST_DAYS = 60;
 const FUTURE_DAYS = 366;
@@ -16,7 +18,7 @@ export async function GET(_req: Request, { params }: RouteContext<"/api/calendar
   const { file } = await params;
   const token = file.replace(/\.ics$/i, "");
   if (!/^[A-Za-z0-9_-]{20,100}$/.test(token)) return new Response("Not found", { status: 404 });
-  const user = await prisma.user.findUnique({ where: { calendarToken: token }, select: { id: true, name: true, locale: true, erasedAt: true } });
+  const user = await prisma.user.findUnique({ where: { calendarToken: token }, select: { id: true, name: true, locale: true, erasedAt: true, calendarInvites: true } });
   if (!user || user.erasedAt) return new Response("Not found", { status: 404 });
 
   const now = Date.now();
@@ -28,50 +30,14 @@ export async function GET(_req: Request, { params }: RouteContext<"/api/calendar
       organization: { memberships: { some: { userId: user.id, active: true, role: { not: "REQUESTER" } } } },
       OR: [{ startDate: { gte: from, lt: to } }, { dueDate: { gte: from, lt: to } }],
     },
-    select: {
-      id: true,
-      year: true, number: true,
-      title: true,
-      description: true,
-      status: true,
-      priority: true,
-      startDate: true,
-      dueDate: true,
-      updatedAt: true,
-      villa: { select: { name: true, address: true, city: true } },
-      asset: { select: { name: true } },
-      organization: { select: { name: true } },
-    },
+    select: { ...WO_EVENT_SELECT, organization: { select: { name: true } } },
     orderBy: { dueDate: "asc" },
     take: 2000,
   });
 
   const t = await getTranslations({ locale: user.locale === "pt" ? "pt" : "en" });
   const origin = await appOrigin();
-  const events: IcsEvent[] = [];
-  for (const w of wos) {
-    const slot = eventTimes(w);
-    if (!slot) continue;
-    const place = w.villa && [w.villa.name, w.villa.address, w.villa.city].filter(Boolean).join(", ");
-    const link = `${origin}/work-orders/${w.id}`;
-    events.push({
-      uid: `wo-${w.id}@villaops`,
-      ...slot,
-      summary: `${w.status === "DONE" ? "✓ " : ""}${docRef(w)} ${w.title}${w.villa ? ` — ${w.villa.name}` : ""}`,
-      location: place,
-      description: [
-        `${t(`woStatus.${w.status}`)} · ${t(`priority.${w.priority}`)}`,
-        w.asset?.name ?? null,
-        w.description?.slice(0, 1000) ?? null,
-        link,
-      ]
-        .filter(Boolean)
-        .join("\n\n"),
-      url: link,
-      updated: w.updatedAt,
-      cancelled: w.status === "CANCELLED",
-    });
-  }
+  const events = user.calendarInvites ? [] : wos.map((w) => woEvent(w, origin, t as never)).filter((e): e is IcsEvent => !!e);
 
   const org = wos[0]?.organization.name;
   return new Response(buildCalendar({ name: `${org ?? "VillaOps"} — ${user.name}`, events }), {
